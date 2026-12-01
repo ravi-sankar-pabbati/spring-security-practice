@@ -1,0 +1,66 @@
+### Works with the VS Code "REST Client" extension or IntelliJ HTTP Client.
+@api = http://localhost:8080/api
+
+### 1. Public - no token needed
+GET {{api}}/books
+
+### 2. Protected - no token -> 401
+GET {{api}}/orders/me
+
+### 3. Login as user -> copy accessToken into @userToken below
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"username": "user", "password": "user123"}
+
+### 4. Login as admin -> copy accessToken into @adminToken below
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"username": "admin", "password": "admin123"}
+
+@userToken = paste-user-token-here
+@adminToken = paste-admin-token-here
+
+### 5. Who am I
+GET {{api}}/users/me
+Authorization: Bearer {{userToken}}
+
+### 6. USER places an order -> 201
+POST {{api}}/orders
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{"bookId": 1, "quantity": 2}
+
+### 7. USER's own orders -> 200
+GET {{api}}/orders/me
+Authorization: Bearer {{userToken}}
+
+### 8. USER tries admin endpoint -> 403
+GET {{api}}/orders
+Authorization: Bearer {{userToken}}
+
+### 9. USER tries to create a book -> 403
+POST {{api}}/books
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{"title": "Nope", "author": "User", "price": 1}
+
+### 10. ADMIN creates a book -> 201
+POST {{api}}/books
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"title": "Spring in Action", "author": "Craig Walls", "price": 44.99}
+
+### 11. ADMIN sees all orders -> 200
+GET {{api}}/orders
+Authorization: Bearer {{adminToken}}
+
+### 12. Register a new account (always gets USER role)
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{"username": "alice", "password": "alicepass1"}
