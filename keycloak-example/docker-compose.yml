@@ -1,0 +1,37 @@
+# Keycloak for local practice. Start: docker compose up -d   Reset everything: docker compose down
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: bookstore-keycloak
+    # start-dev: HTTP, embedded DB, no caching of themes. Never use it in production.
+    # --import-realm: load every *.json in /opt/keycloak/data/import that doesn't exist yet.
+    command: ["start-dev", "--import-realm"]
+    environment:
+      # Keycloak's default port is 8080, the same as Spring Boot. We move it INSIDE the
+      # container and publish the same number, so Keycloak's URL is identical inside and
+      # outside Docker. That URL ends up in every token's "iss" claim, and Spring Boot
+      # rejects any token whose issuer doesn't match spring.security...issuer-uri exactly.
+      KC_HTTP_PORT: 8180
+      KC_HOSTNAME: http://localhost:8180
+      # /health/* is served on the management port (9000). It isn't published below,
+      # so it can't clash with anything on the host; only the healthcheck uses it.
+      KC_HEALTH_ENABLED: "true"
+      # Login for the Keycloak ADMIN CONSOLE (master realm). Not a bookstore user!
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8180:8180"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      # The image has no curl or wget, so talk HTTP through bash's /dev/tcp
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/localhost/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s

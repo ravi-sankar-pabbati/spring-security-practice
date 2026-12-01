@@ -4,6 +4,7 @@ A small bookstore app for practicing **Spring Security with JWT** authentication
 
 - **backend/**: Spring Boot 4.2 (Spring Security 7) REST API, Java 21, H2 in-memory DB
 - **frontend/**: React + TypeScript + Vite
+- **[keycloak-example/](keycloak-example/README.md)**: the same bookstore with **Keycloak** as the login provider (Docker Compose, port 8180). Spring Boot only validates Keycloak's tokens. It can run next to this one.
 
 📸 **[App walkthrough with screenshots](docs/WALKTHROUGH.md)**
 

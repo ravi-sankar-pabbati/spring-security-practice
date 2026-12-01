@@ -1,0 +1,134 @@
+{
+  "realm": "bookstore",
+  "displayName": "Bookstore",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": false,
+  "loginWithEmailAllowed": true,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      { "name": "USER", "description": "Can browse, order books and see own orders" },
+      { "name": "ADMIN", "description": "Can manage books and see every order" },
+      { "name": "offline_access", "description": "Keycloak built-in: may request offline tokens" },
+      { "name": "uma_authorization", "description": "Keycloak built-in: User-Managed Access" },
+      {
+        "name": "default-roles-bookstore",
+        "description": "Given to every new user, including self-registered ones",
+        "composite": true,
+        "composites": { "realm": ["USER", "offline_access", "uma_authorization"] }
+      }
+    ]
+  },
+  "defaultRole": { "name": "default-roles-bookstore", "composite": true },
+  "clients": [
+    {
+      "clientId": "bookstore-spa",
+      "name": "Bookstore React app",
+      "description": "Browser app. Public client: a browser can't keep a secret, so it uses PKCE instead.",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "http://localhost:5174",
+      "baseUrl": "/",
+      "redirectUris": ["http://localhost:5174/*"],
+      "webOrigins": ["http://localhost:5174"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5174/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience bookstore-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "bookstore-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "bookstore-api",
+      "name": "Bookstore API",
+      "description": "The Spring Boot resource server. No flows enabled; it only exists as an audience value.",
+      "enabled": true,
+      "publicClient": false,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "bookstore-dev-cli",
+      "name": "Dev CLI (requests.http, curl)",
+      "description": "DEV ONLY. Password grant so you can get a token from a terminal. Its tokens carry the bookstore-api audience.",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience bookstore-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "bookstore-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "other-app",
+      "name": "Some other app in the same realm",
+      "description": "DEV ONLY. Same users, same signing key, but NO bookstore-api audience. The API must reject its tokens.",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "id": "a1b2c3d4-0000-4000-8000-00000000ad01",
+      "username": "admin",
+      "email": "admin@bookstore.local",
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "admin123", "temporary": false }],
+      "realmRoles": ["default-roles-bookstore", "ADMIN"]
+    },
+    {
+      "id": "a1b2c3d4-0000-4000-8000-00000000a5e2",
+      "username": "user",
+      "email": "user@bookstore.local",
+      "firstName": "Uma",
+      "lastName": "User",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "user123", "temporary": false }],
+      "realmRoles": ["default-roles-bookstore"]
+    }
+  ]
+}

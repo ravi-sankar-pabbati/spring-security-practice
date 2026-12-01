@@ -1,0 +1,43 @@
+server:
+  # 8080 = first bookstore example, 8180 = Keycloak
+  port: 8081
+
+spring:
+  application:
+    name: bookstore-keycloak
+  datasource:
+    url: jdbc:h2:mem:bookstore-kc
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+  h2:
+    console:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # This one line replaces JwtKeyConfig + the HS256 secret from the first example.
+          # On the FIRST request (not at startup), Spring reads
+          #   <issuer-uri>/.well-known/openid-configuration  -> finds "jwks_uri"
+          #   <jwks_uri>                                    -> Keycloak's RSA public keys
+          # and then checks every token's signature, "exp", "nbf" and "iss".
+          issuer-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/bookstore}
+          # ...and that "aud" contains this value. Without it, a token Keycloak issued
+          # for ANY other app in the realm would be accepted here too.
+          audiences: bookstore-api
+
+app:
+  cors:
+    allowed-origins: http://localhost:5174
+
+logging:
+  level:
+    # Flip to DEBUG to watch the security filter chain decide each request
+    org.springframework.security: INFO

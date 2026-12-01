@@ -1,0 +1,88 @@
+### Works with the VS Code "REST Client" extension (uses its "# @name" response variables).
+### Needs: docker compose up -d  (Keycloak on 8180)  and the backend on 8081.
+@api = http://localhost:8081/api
+@realm = http://localhost:8180/realms/bookstore
+
+### 1. OIDC discovery: the one document Spring reads to find everything else (look for "jwks_uri")
+GET {{realm}}/.well-known/openid-configuration
+
+### 2. Keycloak's public keys. Spring uses these to check token signatures; no shared secret anywhere.
+GET {{realm}}/protocol/openid-connect/certs
+
+### 3. Get a token for "user".
+# The real app (bookstore-spa) uses the browser redirect flow with PKCE and has password login turned off.
+# bookstore-dev-cli is a DEV-ONLY client with the password grant enabled, so we can get a token from here.
+# Paste the access_token into https://jwt.io to see realm_access, aud, azp, sub...
+# @name userLogin
+POST {{realm}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=bookstore-dev-cli&username=user&password=user123
+
+### 4. Get a token for "admin"
+# @name adminLogin
+POST {{realm}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=bookstore-dev-cli&username=admin&password=admin123
+
+@userToken = {{userLogin.response.body.access_token}}
+@adminToken = {{adminLogin.response.body.access_token}}
+
+### 5. Public - no token needed -> 200
+GET {{api}}/books
+
+### 6. Protected - no token -> 401
+GET {{api}}/orders/me
+
+### 7. Who am I: identity comes straight from the token. Compare keycloakRoles with authorities.
+GET {{api}}/me
+Authorization: Bearer {{userToken}}
+
+### 8. USER places an order -> 201 (owner = token's "sub")
+POST {{api}}/orders
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{"bookId": 1, "quantity": 2}
+
+### 9. USER's own orders -> 200
+GET {{api}}/orders/me
+Authorization: Bearer {{userToken}}
+
+### 10. USER reads admin's seeded order #1 -> 403 (ownership check, IDOR protection)
+GET {{api}}/orders/1
+Authorization: Bearer {{userToken}}
+
+### 11. USER tries an ADMIN endpoint -> 403
+GET {{api}}/orders
+Authorization: Bearer {{userToken}}
+
+### 12. ADMIN sees all orders -> 200
+GET {{api}}/orders
+Authorization: Bearer {{adminToken}}
+
+### 13. ADMIN creates a book -> 201
+POST {{api}}/books
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{"title": "Keycloak - Identity and Access Management", "author": "Stian Thorgersen", "price": 39.99}
+
+### 14. A token from ANOTHER client in the same realm.
+# Same user, same signing key, valid signature... but "aud" doesn't contain bookstore-api.
+# @name otherAppLogin
+POST {{realm}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=other-app&username=user&password=user123
+
+### 15. ...so the API rejects it -> 401. Remove "audiences" from application.yml and this turns into 200.
+GET {{api}}/me
+Authorization: Bearer {{otherAppLogin.response.body.access_token}}
+
+### 16. Refresh: trade the refresh token for a new access token (and a new refresh token)
+POST {{realm}}/protocol/openid-connect/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=refresh_token&client_id=bookstore-dev-cli&refresh_token={{userLogin.response.body.refresh_token}}
